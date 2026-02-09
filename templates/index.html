@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudSec Job Hunter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <nav class="topbar">
+        <div class="topbar-inner">
+            <a href="/" class="logo">
+                <span class="logo-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <span class="logo-text">CloudSec</span>
+            </a>
+            <div class="topbar-nav">
+                <button class="tab active" data-tab="results" onclick="switchTab('results')">Results</button>
+                <button class="tab" data-tab="saved" onclick="switchTab('saved')">
+                    Saved
+                    <span id="saved-count" class="tab-count hidden">0</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <section class="hero" id="hero-section">
+            <h1 class="hero-title">
+                Find Cloud Security<br>
+                Jobs <em>Outside</em> Big Tech
+            </h1>
+            <p class="hero-sub">
+                Skip the CrowdStrikes and Palo Altos. Discover roles at banks, energy companies, manufacturers, and more.
+            </p>
+            <form id="search-form" class="search-form" onsubmit="return doSearch(event)">
+                <div class="search-bar">
+                    <div class="search-field">
+                        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" id="query" placeholder="Job title, e.g. cloud security engineer" required>
+                    </div>
+                    <div class="search-divider"></div>
+                    <div class="search-field">
+                        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <input type="text" id="location" placeholder="Location (optional)">
+                    </div>
+                    <button type="submit" id="search-btn" class="btn-primary">
+                        <span class="btn-text">Search Jobs</span>
+                        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section id="status" class="status hidden"></section>
+
+        <section id="results-container" class="results-container">
+            <div id="results-info" class="results-info hidden"></div>
+            <div id="results" class="results"></div>
+            <div id="empty-state" class="empty-state">
+                <div class="empty-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </div>
+                <p class="empty-title">Ready when you are</p>
+                <p class="empty-desc">Type a job title above and hit search to scan remote job boards.</p>
+            </div>
+        </section>
+
+        <section id="saved-container" class="results-container hidden">
+            <div id="saved-results" class="results"></div>
+            <div id="saved-empty" class="empty-state">
+                <div class="empty-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <p class="empty-title">No saved jobs yet</p>
+                <p class="empty-desc">Bookmark any listing to keep it here for later.</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
