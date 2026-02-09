@@ -1,0 +1,45 @@
+{
+  "finance": {
+    "keywords": ["bank", "banking", "capital", "asset management", "investment",
+      "insurance", "hedge fund", "trading", "securities", "wealth", "financial services"],
+    "known_companies": ["jpmorgan", "goldman sachs", "morgan stanley", "citigroup",
+      "bank of america", "wells fargo", "barclays", "hsbc", "blackrock", "fidelity"]
+  },
+  "energy": {
+    "keywords": ["oil", "gas", "petroleum", "energy", "pipeline", "utilities",
+      "renewable", "solar", "wind", "nuclear energy", "drilling", "refinery"],
+    "known_companies": ["shell", "bp", "exxonmobil", "chevron", "totalenergies",
+      "conocophillips", "schlumberger", "halliburton", "duke energy", "nextera"]
+  },
+  "manufacturing": {
+    "keywords": ["manufacturing", "industrial", "automotive", "factory", "production",
+      "assembly", "machinery", "steel", "chemicals"],
+    "known_companies": ["siemens", "general electric", "honeywell", "3m", "caterpillar",
+      "toyota", "ford", "volkswagen", "basf", "dow"]
+  },
+  "aerospace_defense": {
+    "keywords": ["aerospace", "defense", "military", "aviation", "satellite", "dod",
+      "security clearance", "top secret", "cleared"],
+    "known_companies": ["lockheed martin", "northrop grumman", "raytheon", "boeing",
+      "general dynamics", "l3harris", "bae systems", "leidos"]
+  },
+  "healthcare_pharma": {
+    "keywords": ["hospital", "healthcare", "medical", "pharmaceutical", "pharma",
+      "biotech", "clinical", "patient", "drug", "diagnostics"],
+    "known_companies": ["pfizer", "johnson & johnson", "merck", "abbvie", "novartis",
+      "unitedhealth", "kaiser", "mayo clinic", "cvs health"]
+  },
+  "logistics_transport": {
+    "keywords": ["logistics", "shipping", "freight", "transport", "warehouse", "cargo"],
+    "known_companies": ["fedex", "ups", "maersk", "dhl", "xpo logistics"]
+  },
+  "government_public": {
+    "keywords": ["government", "federal", "public sector", "municipality", "department of"],
+    "known_companies": ["usda", "fbi", "nsa", "dhs"]
+  },
+  "retail_consumer": {
+    "keywords": ["retail", "consumer goods", "grocery", "e-commerce", "fmcg", "cpg"],
+    "known_companies": ["walmart", "target", "costco", "procter & gamble", "coca-cola",
+      "nike", "unilever"]
+  }
+}

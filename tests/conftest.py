@@ -1,5 +1,11 @@
+import os
 import sqlite3
+import sys
+
 import pytest
+
+# Ensure project root is on sys.path so imports like `from filters.x import y` work
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
 @pytest.fixture
@@ -10,6 +16,18 @@ def temp_db(tmp_path):
     init_database(conn)
     yield conn
     conn.close()
+
+
+@pytest.fixture
+def blocklist():
+    from filters.company_filter import load_blocklist
+    return load_blocklist()
+
+
+@pytest.fixture
+def industries():
+    from filters.industry_classifier import load_industries
+    return load_industries()
 
 
 @pytest.fixture

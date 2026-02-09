@@ -17,6 +17,9 @@ from database.db import (
     upsert_job,
 )
 from filters.normalizer import deduplicate, normalize_job
+from filters.company_filter import is_blocked, load_blocklist
+from filters.industry_classifier import classify_industry, load_industries
+from filters.scorer import calculate_relevance
 from scrapers import AVAILABLE_SCRAPERS
 from scrapers.manager import run_all_scrapers
 
@@ -28,6 +31,11 @@ app = Flask(__name__)
 DB_PATH = os.getenv("DB_PATH", "./data/jobs.db")
 conn = get_connection(DB_PATH)
 init_database(conn)
+
+# Load filter configs once at startup
+BLOCKLIST = load_blocklist()
+INDUSTRIES = load_industries()
+TARGET_INDUSTRIES = list(INDUSTRIES.keys())
 
 
 @app.route("/")
@@ -57,6 +65,22 @@ def api_search():
     normalized = deduplicate(normalized)
     dupes_removed = before_dedup - len(normalized)
 
+    # Filter out blocked companies
+    before_filter = len(normalized)
+    normalized = [job for job in normalized if not is_blocked(job.get("company", ""), BLOCKLIST)]
+    blocked_count = before_filter - len(normalized)
+
+    # Classify industry and score relevance for each job
+    for job in normalized:
+        industry_tag, confidence = classify_industry(
+            job.get("company", ""), job.get("description", ""), INDUSTRIES
+        )
+        job["industry_tag"] = industry_tag
+        job["relevance_score"] = calculate_relevance(job, query, TARGET_INDUSTRIES)
+
+    # Sort by relevance score (highest first)
+    normalized.sort(key=lambda j: j.get("relevance_score", 0), reverse=True)
+
     # Store in database
     for job in normalized:
         upsert_job(conn, job)
@@ -64,14 +88,14 @@ def api_search():
     # Log the search
     log_search(conn, query, location, json.dumps({}), len(normalized))
 
-    # Return results sorted by most recent
-    stored = get_all_jobs(conn, sort="first_seen", order="desc", limit=200)
+    # Return results sorted by relevance
+    stored = get_all_jobs(conn, sort="relevance_score", order="desc", limit=200)
 
     return jsonify({
         "results": stored,
         "total": len(stored),
         "sources": sources_status,
-        "filters_applied": {"blocked_companies": 0, "duplicates_removed": dupes_removed},
+        "filters_applied": {"blocked_companies": blocked_count, "duplicates_removed": dupes_removed},
     })
 
 

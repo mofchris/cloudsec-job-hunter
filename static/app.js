@@ -1,17 +1,20 @@
 // --- State ---
-let currentTab = "results";
-let hasSearched = false;
+var currentTab = "results";
+var hasSearched = false;
+var selectedJobId = null;
+var notesTimer = null;
+var allJobs = [];
 
 // --- Search ---
 async function doSearch(event) {
     event.preventDefault();
-    const query = document.getElementById("query").value.trim();
-    const location = document.getElementById("location").value.trim();
+    var query = document.getElementById("query").value.trim();
+    var location = document.getElementById("location").value.trim();
 
     if (!query) return;
 
-    const btn = document.getElementById("search-btn");
-    const btnText = btn.querySelector(".btn-text");
+    var btn = document.getElementById("search-btn");
+    var btnText = btn.querySelector(".btn-text");
     btn.disabled = true;
     btnText.textContent = "Searching\u2026";
     showStatus("Searching across job sources\u2026", "loading");
@@ -24,21 +27,27 @@ async function doSearch(event) {
     }
 
     try {
-        const resp = await fetch("/api/search", {
+        var resp = await fetch("/api/search", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query, location }),
+            body: JSON.stringify({ query: query, location: location }),
         });
-        const data = await resp.json();
+        var data = await resp.json();
 
         if (!resp.ok) {
             showStatus(data.error || "Search failed", "error");
             return;
         }
 
+        allJobs = data.results;
         renderResults(data.results, "results");
         showSourceStatus(data.sources, data.total);
         document.getElementById("results-info").classList.remove("hidden");
+
+        // Auto-select first job if results exist
+        if (data.results.length > 0) {
+            selectJob(data.results[0].id);
+        }
     } catch (err) {
         showStatus("Network error: " + err.message, "error");
     } finally {
@@ -47,18 +56,18 @@ async function doSearch(event) {
     }
 }
 
-// --- Render Jobs ---
+// --- Render Compact Job Cards (left pane) ---
 function renderResults(jobs, containerId) {
-    const container = document.getElementById(containerId);
+    var container = document.getElementById(containerId);
     container.innerHTML = "";
 
     if (jobs.length === 0) {
-        const emptyId = containerId === "results" ? "empty-state" : "saved-empty";
+        var emptyId = containerId === "results" ? "empty-state" : "saved-empty";
         document.getElementById(emptyId).classList.remove("hidden");
         return;
     }
 
-    const emptyId = containerId === "results" ? "empty-state" : "saved-empty";
+    var emptyId = containerId === "results" ? "empty-state" : "saved-empty";
     document.getElementById(emptyId).classList.add("hidden");
 
     jobs.forEach(function (job) {
@@ -67,72 +76,248 @@ function renderResults(jobs, containerId) {
 }
 
 function renderJob(job) {
-    const card = document.createElement("div");
-    card.className = "job-card";
+    var card = document.createElement("div");
+    card.className = "job-card" + (job.id === selectedJobId ? " active" : "");
     card.dataset.id = job.id;
-
-    // Truncate description
-    const desc = job.description
-        ? job.description.substring(0, 300) + (job.description.length > 300 ? "\u2026" : "")
-        : "";
+    card.onclick = function (e) {
+        e.preventDefault();
+        selectJob(job.id);
+    };
 
     // Format salary
-    let salaryTag = "";
+    var salaryTag = "";
     if (job.salary_min && job.salary_max) {
-        const fmt = function (n) {
-            return "$" + Math.round(n / 1000) + "k";
-        };
-        salaryTag =
-            '<span class="meta-tag salary">' + fmt(job.salary_min) + " \u2013 " + fmt(job.salary_max) + "</span>";
+        var fmt = function (n) { return "$" + Math.round(n / 1000) + "k"; };
+        salaryTag = '<span class="meta-tag salary">' + fmt(job.salary_min) + " \u2013 " + fmt(job.salary_max) + "</span>";
     } else if (job.salary_min) {
         salaryTag = '<span class="meta-tag salary">$' + Math.round(job.salary_min / 1000) + "k+</span>";
     }
 
-    // Format date
-    let dateTag = "";
-    if (job.date_posted && job.date_posted !== "None") {
-        dateTag = '<span class="meta-tag">' + job.date_posted + "</span>";
+    // Industry tag
+    var industryTag = "";
+    if (job.industry_tag && job.industry_tag !== "other" && job.industry_tag !== "None") {
+        industryTag = '<span class="meta-tag industry">' + escapeHtml(job.industry_tag.replace(/_/g, " ")) + "</span>";
+    }
+
+    // Score badge
+    var scoreTag = "";
+    if (job.relevance_score !== null && job.relevance_score !== undefined) {
+        var scoreClass = getScoreClass(job.relevance_score);
+        scoreTag = '<span class="meta-tag ' + scoreClass + '">' + job.relevance_score + "</span>";
     }
 
     card.innerHTML =
         '<div class="job-card-header">' +
         "  <div>" +
-        '    <a class="job-card-title" href="' + escapeHtml(job.url) + '" target="_blank" rel="noopener">' +
-             escapeHtml(job.title) +
-        "    </a>" +
+        '    <div class="job-card-title">' + escapeHtml(job.title) + "</div>" +
         '    <div class="job-card-company">' + escapeHtml(job.company) + " \u00b7 " + escapeHtml(job.location) + "</div>" +
-        "  </div>" +
-        '  <div class="job-card-actions">' +
-        '    <button class="btn-icon' + (job.is_saved ? " saved" : "") + '" onclick="toggleSave(\'' + job.id + '\', this)" title="Save">' +
-             (job.is_saved ? "\u2605" : "\u2606") +
-        "    </button>" +
         "  </div>" +
         "</div>" +
         '<div class="job-card-meta">' +
         '  <span class="meta-tag source">' + escapeHtml(job.source) + "</span>" +
-           (job.job_type ? '<span class="meta-tag">' + escapeHtml(job.job_type) + "</span>" : "") +
-           (job.experience_level ? '<span class="meta-tag">' + escapeHtml(job.experience_level) + "</span>" : "") +
+           scoreTag +
+           industryTag +
            salaryTag +
-           dateTag +
-        "</div>" +
-        (desc ? '<div class="job-card-desc">' + escapeHtml(desc) + "</div>" : "");
+        "</div>";
 
     return card;
 }
 
-// --- Save Toggle ---
-async function toggleSave(jobId, btn) {
+// --- Select Job & Show Detail ---
+async function selectJob(jobId) {
+    selectedJobId = jobId;
+
+    // Highlight active card
+    document.querySelectorAll(".job-card").forEach(function (c) {
+        c.classList.toggle("active", c.dataset.id === jobId);
+    });
+
+    // Open mobile overlay if needed
+    if (window.innerWidth <= 768) {
+        document.getElementById("job-detail-pane").classList.add("open");
+        document.getElementById("detail-backdrop").classList.add("visible");
+        document.getElementById("detail-backdrop").classList.remove("hidden");
+    }
+
+    // Fetch full detail
     try {
-        const resp = await fetch("/api/job/" + jobId + "/save", { method: "POST" });
-        const data = await resp.json();
+        var resp = await fetch("/api/job/" + jobId);
+        if (!resp.ok) {
+            console.error("Failed to load job detail");
+            return;
+        }
+        var job = await resp.json();
+        renderDetail(job);
+    } catch (err) {
+        console.error("Detail fetch error:", err);
+    }
+}
+
+function renderDetail(job) {
+    var container = document.getElementById("detail-content");
+
+    // Format salary
+    var salaryText = "";
+    if (job.salary_min && job.salary_max) {
+        var fmt = function (n) { return "$" + Math.round(n / 1000) + "k"; };
+        salaryText = fmt(job.salary_min) + " \u2013 " + fmt(job.salary_max);
+    } else if (job.salary_min) {
+        salaryText = "$" + Math.round(job.salary_min / 1000) + "k+";
+    }
+
+    // Build meta tags
+    var metaTags = '<span class="meta-tag source">' + escapeHtml(job.source) + "</span>";
+    if (job.job_type) metaTags += '<span class="meta-tag">' + escapeHtml(job.job_type) + "</span>";
+    if (job.experience_level) metaTags += '<span class="meta-tag">' + escapeHtml(job.experience_level) + "</span>";
+    if (salaryText) metaTags += '<span class="meta-tag salary">' + salaryText + "</span>";
+    if (job.date_posted && job.date_posted !== "None") metaTags += '<span class="meta-tag">' + escapeHtml(job.date_posted) + "</span>";
+    if (job.relevance_score !== null && job.relevance_score !== undefined) {
+        var detailScoreClass = getScoreClass(job.relevance_score);
+        metaTags += '<span class="meta-tag ' + detailScoreClass + '">Score: ' + job.relevance_score + "</span>";
+    }
+    if (job.industry_tag && job.industry_tag !== "None" && job.industry_tag !== "unknown" && job.industry_tag !== "other") {
+        metaTags += '<span class="meta-tag industry">' + escapeHtml(job.industry_tag.replace(/_/g, " ")) + "</span>";
+    }
+
+    // Description cleanup
+    var desc = job.description || "No description available.";
+
+    // Timestamps
+    var timestamps = "";
+    if (job.first_seen || job.last_seen) {
+        timestamps = '<div class="detail-timestamps">';
+        if (job.first_seen) {
+            timestamps += '<div class="detail-timestamp"><strong>First seen:</strong> ' + escapeHtml(job.first_seen) + "</div>";
+        }
+        if (job.last_seen) {
+            timestamps += '<div class="detail-timestamp"><strong>Last seen:</strong> ' + escapeHtml(job.last_seen) + "</div>";
+        }
+        timestamps += "</div>";
+    }
+
+    container.innerHTML =
+        // Mobile close button
+        '<button class="detail-close-mobile" onclick="closeDetailMobile()">' +
+        '  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>' +
+        "  Back to list" +
+        "</button>" +
+
+        // Header
+        '<div class="detail-header">' +
+        '  <h2 class="detail-title">' + escapeHtml(job.title) + "</h2>" +
+        '  <div class="detail-company">' + escapeHtml(job.company) + "</div>" +
+        '  <div class="detail-location">' + escapeHtml(job.location) + "</div>" +
+        "</div>" +
+
+        // Actions row
+        '<div class="detail-actions">' +
+        '  <button class="btn-action' + (job.is_saved ? " active" : "") + '" id="detail-save-btn" onclick="detailToggleSave(\'' + job.id + '\')">' +
+             (job.is_saved ? "\u2605 Saved" : "\u2606 Save") +
+        "  </button>" +
+        '  <button class="btn-action' + (job.is_applied ? " active" : "") + '" id="detail-apply-btn" onclick="detailToggleApply(\'' + job.id + '\')">' +
+             (job.is_applied ? "\u2713 Applied" : "Mark Applied") +
+        "  </button>" +
+        '  <a class="btn-action btn-action-external" href="' + escapeHtml(job.url) + '" target="_blank" rel="noopener">' +
+        '    Open Original' +
+        '    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' +
+        "  </a>" +
+        "</div>" +
+
+        // Meta tags
+        '<div class="detail-meta">' + metaTags + "</div>" +
+
+        // Description
+        '<div class="detail-description">' +
+        '  <div class="detail-description-label">Description</div>' +
+        '  <div class="detail-description-body">' + escapeHtml(desc) + "</div>" +
+        "</div>" +
+
+        // Notes
+        '<div class="detail-notes">' +
+        '  <div class="detail-notes-label">Your Notes</div>' +
+        '  <textarea class="detail-notes-area" id="detail-notes-area" placeholder="Add private notes about this job\u2026" oninput="onNotesInput(\'' + job.id + '\')">' + escapeHtml(job.notes || "") + "</textarea>" +
+        '  <div class="detail-notes-status" id="detail-notes-status"></div>' +
+        "</div>" +
+
+        // Timestamps
+        timestamps;
+}
+
+// --- Detail Actions ---
+async function detailToggleSave(jobId) {
+    try {
+        var resp = await fetch("/api/job/" + jobId + "/save", { method: "POST" });
+        var data = await resp.json();
         if (data.ok) {
-            btn.classList.toggle("saved", data.is_saved);
-            btn.textContent = data.is_saved ? "\u2605" : "\u2606";
+            var btn = document.getElementById("detail-save-btn");
+            btn.classList.toggle("active", data.is_saved);
+            btn.textContent = data.is_saved ? "\u2605 Saved" : "\u2606 Save";
             updateSavedCount();
         }
     } catch (err) {
         console.error("Save failed:", err);
     }
+}
+
+async function detailToggleApply(jobId) {
+    try {
+        var resp = await fetch("/api/job/" + jobId + "/apply", { method: "POST" });
+        var data = await resp.json();
+        if (data.ok) {
+            var btn = document.getElementById("detail-apply-btn");
+            btn.classList.toggle("active", data.is_applied);
+            btn.textContent = data.is_applied ? "\u2713 Applied" : "Mark Applied";
+        }
+    } catch (err) {
+        console.error("Apply failed:", err);
+    }
+}
+
+// --- Notes Auto-Save ---
+function onNotesInput(jobId) {
+    var statusEl = document.getElementById("detail-notes-status");
+    statusEl.textContent = "Typing\u2026";
+    statusEl.classList.remove("saved");
+
+    if (notesTimer) clearTimeout(notesTimer);
+    notesTimer = setTimeout(function () {
+        saveNotes(jobId);
+    }, 800);
+}
+
+async function saveNotes(jobId) {
+    var area = document.getElementById("detail-notes-area");
+    var statusEl = document.getElementById("detail-notes-status");
+    if (!area) return;
+
+    try {
+        var resp = await fetch("/api/job/" + jobId + "/notes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ notes: area.value }),
+        });
+        var data = await resp.json();
+        if (data.ok) {
+            statusEl.textContent = "Saved";
+            statusEl.classList.add("saved");
+            setTimeout(function () {
+                if (statusEl.textContent === "Saved") {
+                    statusEl.textContent = "";
+                    statusEl.classList.remove("saved");
+                }
+            }, 2000);
+        }
+    } catch (err) {
+        statusEl.textContent = "Save failed";
+        statusEl.classList.remove("saved");
+    }
+}
+
+// --- Mobile Detail Overlay ---
+function closeDetailMobile() {
+    document.getElementById("job-detail-pane").classList.remove("open");
+    document.getElementById("detail-backdrop").classList.remove("visible");
+    document.getElementById("detail-backdrop").classList.add("hidden");
 }
 
 // --- Tabs ---
@@ -144,6 +329,17 @@ function switchTab(tab) {
     document.getElementById("results-container").classList.toggle("hidden", tab !== "results");
     document.getElementById("saved-container").classList.toggle("hidden", tab !== "saved");
 
+    // Reset detail panel when switching tabs
+    selectedJobId = null;
+    document.getElementById("detail-content").innerHTML =
+        '<div id="detail-empty" class="detail-empty">' +
+        '  <div class="detail-empty-icon">' +
+        '    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>' +
+        "  </div>" +
+        '  <p class="detail-empty-title">Select a job</p>' +
+        '  <p class="detail-empty-desc">Click any listing on the left to see full details here.</p>' +
+        "</div>";
+
     if (tab === "saved") {
         loadSaved();
     }
@@ -151,8 +347,8 @@ function switchTab(tab) {
 
 async function loadSaved() {
     try {
-        const resp = await fetch("/api/saved");
-        const data = await resp.json();
+        var resp = await fetch("/api/saved");
+        var data = await resp.json();
         renderResults(data.results, "saved-results");
         updateSavedCountDisplay(data.total);
     } catch (err) {
@@ -163,8 +359,8 @@ async function loadSaved() {
 // --- Saved Count Badge ---
 async function updateSavedCount() {
     try {
-        const resp = await fetch("/api/saved");
-        const data = await resp.json();
+        var resp = await fetch("/api/saved");
+        var data = await resp.json();
         updateSavedCountDisplay(data.total);
     } catch (err) {
         // Silently fail
@@ -172,7 +368,7 @@ async function updateSavedCount() {
 }
 
 function updateSavedCountDisplay(count) {
-    const badge = document.getElementById("saved-count");
+    var badge = document.getElementById("saved-count");
     if (count > 0) {
         badge.textContent = count;
         badge.classList.remove("hidden");
@@ -183,14 +379,14 @@ function updateSavedCountDisplay(count) {
 
 // --- Status ---
 function showStatus(message, type) {
-    const el = document.getElementById("status");
+    var el = document.getElementById("status");
     el.textContent = message;
     el.className = "status " + type;
     el.classList.remove("hidden");
 }
 
 function showSourceStatus(sources, total) {
-    const parts = sources.map(function (s) {
+    var parts = sources.map(function (s) {
         if (s.status === "ok") return s.name + ": " + s.count + " jobs";
         return s.name + ": error";
     });
@@ -208,6 +404,13 @@ function showSourceStatus(sources, total) {
 }
 
 // --- Utilities ---
+function getScoreClass(score) {
+    if (score >= 80) return "score-high";
+    if (score >= 60) return "score-good";
+    if (score >= 40) return "score-partial";
+    return "score-weak";
+}
+
 function escapeHtml(text) {
     if (!text) return "";
     var el = document.createElement("span");

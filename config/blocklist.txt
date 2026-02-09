@@ -1,0 +1,48 @@
+# FAANG / Big Tech
+google
+alphabet
+meta
+facebook
+amazon
+apple
+microsoft
+netflix
+
+# Cloud Providers
+aws
+amazon web services
+azure
+google cloud
+digitalocean
+cloudflare
+akamai
+
+# Cybersecurity Vendors
+crowdstrike
+palo alto networks
+fortinet
+zscaler
+sentinelone
+rapid7
+tenable
+qualys
+checkpoint
+datadog
+splunk
+elastic
+
+# SaaS / Major Tech
+salesforce
+servicenow
+workday
+snowflake
+databricks
+hashicorp
+vmware
+broadcom
+cisco
+oracle
+ibm
+sap
+adobe
+intuit
