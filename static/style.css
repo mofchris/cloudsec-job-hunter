@@ -551,6 +551,72 @@ body {
     font-weight: 500;
 }
 
+/* --- Work Arrangement Tags --- */
+.meta-tag.arrangement {
+    font-weight: 600;
+    border-color: transparent;
+    letter-spacing: 0.01em;
+}
+
+.meta-tag.arr-remote {
+    background: #f0fdf4;
+    color: #15803d;
+}
+
+.meta-tag.arr-hybrid {
+    background: #fefce8;
+    color: #a16207;
+}
+
+.meta-tag.arr-onsite {
+    background: var(--gray-50);
+    color: var(--gray-600);
+}
+
+/* --- Experience Level Tag --- */
+.meta-tag.level {
+    background: #faf5ff;
+    color: #7c3aed;
+    border-color: transparent;
+    font-weight: 600;
+}
+
+/* --- Card Score Indicator (pinned top-right of header) --- */
+.card-score {
+    flex-shrink: 0;
+    font-family: "DM Sans", monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    width: 2rem;
+    height: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    letter-spacing: -0.02em;
+    line-height: 1;
+}
+
+.card-score.score-high {
+    background: #edfbf2;
+    color: #2a9d5c;
+}
+
+.card-score.score-good {
+    background: #fef9ec;
+    color: #b8860b;
+}
+
+.card-score.score-partial {
+    background: #fff3e6;
+    color: #d2691e;
+}
+
+.card-score.score-weak {
+    background: var(--gray-50);
+    color: var(--gray-400);
+}
+
 /* --- Stagger card animations --- */
 .job-card:nth-child(1)  { animation-delay: 0s; }
 .job-card:nth-child(2)  { animation-delay: 0.02s; }

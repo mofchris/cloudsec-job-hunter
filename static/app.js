@@ -93,17 +93,34 @@ function renderJob(job) {
         salaryTag = '<span class="meta-tag salary">$' + Math.round(job.salary_min / 1000) + "k+</span>";
     }
 
+    // Work arrangement badge (remote/hybrid/onsite)
+    var arrangementTag = "";
+    if (job.job_type && job.job_type !== "None") {
+        var arrClass = "arrangement";
+        var jt = job.job_type.toLowerCase();
+        if (jt === "remote") arrClass += " arr-remote";
+        else if (jt === "hybrid") arrClass += " arr-hybrid";
+        else if (jt === "onsite") arrClass += " arr-onsite";
+        arrangementTag = '<span class="meta-tag ' + arrClass + '">' + escapeHtml(job.job_type) + "</span>";
+    }
+
+    // Experience level
+    var levelTag = "";
+    if (job.experience_level && job.experience_level !== "None") {
+        levelTag = '<span class="meta-tag level">' + escapeHtml(job.experience_level) + "</span>";
+    }
+
     // Industry tag
     var industryTag = "";
     if (job.industry_tag && job.industry_tag !== "other" && job.industry_tag !== "None") {
         industryTag = '<span class="meta-tag industry">' + escapeHtml(job.industry_tag.replace(/_/g, " ")) + "</span>";
     }
 
-    // Score badge
-    var scoreTag = "";
+    // Score indicator
+    var scoreHtml = "";
     if (job.relevance_score !== null && job.relevance_score !== undefined) {
         var scoreClass = getScoreClass(job.relevance_score);
-        scoreTag = '<span class="meta-tag ' + scoreClass + '">' + job.relevance_score + "</span>";
+        scoreHtml = '<div class="card-score ' + scoreClass + '">' + job.relevance_score + "</div>";
     }
 
     card.innerHTML =
@@ -112,10 +129,12 @@ function renderJob(job) {
         '    <div class="job-card-title">' + escapeHtml(job.title) + "</div>" +
         '    <div class="job-card-company">' + escapeHtml(job.company) + " \u00b7 " + escapeHtml(job.location) + "</div>" +
         "  </div>" +
+           scoreHtml +
         "</div>" +
         '<div class="job-card-meta">' +
         '  <span class="meta-tag source">' + escapeHtml(job.source) + "</span>" +
-           scoreTag +
+           arrangementTag +
+           levelTag +
            industryTag +
            salaryTag +
         "</div>";
@@ -167,17 +186,26 @@ function renderDetail(job) {
 
     // Build meta tags
     var metaTags = '<span class="meta-tag source">' + escapeHtml(job.source) + "</span>";
-    if (job.job_type) metaTags += '<span class="meta-tag">' + escapeHtml(job.job_type) + "</span>";
-    if (job.experience_level) metaTags += '<span class="meta-tag">' + escapeHtml(job.experience_level) + "</span>";
-    if (salaryText) metaTags += '<span class="meta-tag salary">' + salaryText + "</span>";
-    if (job.date_posted && job.date_posted !== "None") metaTags += '<span class="meta-tag">' + escapeHtml(job.date_posted) + "</span>";
     if (job.relevance_score !== null && job.relevance_score !== undefined) {
         var detailScoreClass = getScoreClass(job.relevance_score);
         metaTags += '<span class="meta-tag ' + detailScoreClass + '">Score: ' + job.relevance_score + "</span>";
     }
+    if (job.job_type && job.job_type !== "None") {
+        var detailArrClass = "arrangement";
+        var djt = job.job_type.toLowerCase();
+        if (djt === "remote") detailArrClass += " arr-remote";
+        else if (djt === "hybrid") detailArrClass += " arr-hybrid";
+        else if (djt === "onsite") detailArrClass += " arr-onsite";
+        metaTags += '<span class="meta-tag ' + detailArrClass + '">' + escapeHtml(job.job_type) + "</span>";
+    }
+    if (job.experience_level && job.experience_level !== "None") {
+        metaTags += '<span class="meta-tag level">' + escapeHtml(job.experience_level) + "</span>";
+    }
     if (job.industry_tag && job.industry_tag !== "None" && job.industry_tag !== "unknown" && job.industry_tag !== "other") {
         metaTags += '<span class="meta-tag industry">' + escapeHtml(job.industry_tag.replace(/_/g, " ")) + "</span>";
     }
+    if (salaryText) metaTags += '<span class="meta-tag salary">' + salaryText + "</span>";
+    if (job.date_posted && job.date_posted !== "None") metaTags += '<span class="meta-tag">' + escapeHtml(job.date_posted) + "</span>";
 
     // Description cleanup
     var desc = job.description || "No description available.";
