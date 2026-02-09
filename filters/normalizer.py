@@ -268,3 +268,17 @@ def normalize_job(raw: dict, source: str) -> dict:
         "industry_tag": None,
         "relevance_score": 0,
     }
+
+
+# --- Deduplication ---
+
+def deduplicate(jobs: list[dict]) -> list[dict]:
+    """Remove duplicate jobs, keeping the version with the longest description."""
+    seen: dict[str, dict] = {}
+    for job in jobs:
+        jid = job["id"]
+        if jid not in seen or len(job.get("description", "")) > len(
+            seen[jid].get("description", "")
+        ):
+            seen[jid] = job
+    return list(seen.values())

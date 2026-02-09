@@ -16,8 +16,9 @@ from database.db import (
     update_notes,
     upsert_job,
 )
-from filters.normalizer import normalize_job
-from scrapers.remoteok import RemoteOKScraper
+from filters.normalizer import deduplicate, normalize_job
+from scrapers import AVAILABLE_SCRAPERS
+from scrapers.manager import run_all_scrapers
 
 load_dotenv()
 
@@ -28,9 +29,6 @@ DB_PATH = os.getenv("DB_PATH", "./data/jobs.db")
 conn = get_connection(DB_PATH)
 init_database(conn)
 
-# Available scrapers (Phase 1: just RemoteOK)
-SCRAPERS = [RemoteOKScraper()]
-
 
 @app.route("/")
 def index():
@@ -40,7 +38,7 @@ def index():
 
 @app.route("/api/search", methods=["POST"])
 def api_search():
-    """Trigger a new scrape across enabled sources."""
+    """Trigger a new scrape across all enabled sources in parallel."""
     data = request.get_json(force=True)
     query = data.get("query", "").strip()
     location = data.get("location", "").strip()
@@ -48,35 +46,32 @@ def api_search():
     if not query:
         return jsonify({"error": "Query is required"}), 400
 
-    all_results = []
-    sources_status = []
+    # Run all scrapers in parallel
+    raw_results, sources_status = run_all_scrapers(query, location, AVAILABLE_SCRAPERS)
 
-    for scraper in SCRAPERS:
-        if not scraper.is_enabled:
-            continue
-        try:
-            raw_jobs = scraper.search(query, location)
-            normalized = [normalize_job(job, scraper.name) for job in raw_jobs]
-            all_results.extend(normalized)
-            sources_status.append({"name": scraper.name, "status": "ok", "count": len(normalized)})
-        except Exception as e:
-            sources_status.append({"name": scraper.name, "status": "error", "error": str(e)})
+    # Normalize all results
+    normalized = [normalize_job(job, job.get("_source", "unknown")) for job in raw_results]
+
+    # Deduplicate
+    before_dedup = len(normalized)
+    normalized = deduplicate(normalized)
+    dupes_removed = before_dedup - len(normalized)
 
     # Store in database
-    for job in all_results:
+    for job in normalized:
         upsert_job(conn, job)
 
     # Log the search
-    log_search(conn, query, location, json.dumps({}), len(all_results))
+    log_search(conn, query, location, json.dumps({}), len(normalized))
 
-    # Return results sorted by relevance then date
+    # Return results sorted by most recent
     stored = get_all_jobs(conn, sort="first_seen", order="desc", limit=200)
 
     return jsonify({
         "results": stored,
         "total": len(stored),
         "sources": sources_status,
-        "filters_applied": {"blocked_companies": 0, "duplicates_removed": 0},
+        "filters_applied": {"blocked_companies": 0, "duplicates_removed": dupes_removed},
     })
 
 
