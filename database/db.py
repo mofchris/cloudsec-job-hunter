@@ -1,10 +1,12 @@
+import csv
+import io
 import os
 import sqlite3
 from datetime import datetime
 from typing import Optional
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def get_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
@@ -64,11 +66,37 @@ def init_database(conn: sqlite3.Connection) -> None:
 
             PRAGMA user_version = 1;
         """)
+
+    if current < 2:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS app_state (
+                key TEXT PRIMARY KEY,
+                value TEXT,
+                updated_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS scheduler_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                preset_name TEXT NOT NULL,
+                query TEXT NOT NULL,
+                location TEXT,
+                new_jobs_found INTEGER DEFAULT 0,
+                total_results INTEGER DEFAULT 0,
+                started_at TEXT NOT NULL,
+                completed_at TEXT,
+                status TEXT DEFAULT 'running'
+            );
+
+            PRAGMA user_version = 2;
+        """)
     conn.commit()
 
 
-def upsert_job(conn: sqlite3.Connection, job: dict) -> None:
-    """Insert a new job or update an existing one. Preserves user data (saved, applied, notes)."""
+def upsert_job(conn: sqlite3.Connection, job: dict) -> bool:
+    """Insert a new job or update an existing one. Preserves user data (saved, applied, notes).
+
+    Returns True if this was a new insert, False if it was an update.
+    """
     now = datetime.utcnow().isoformat()
     existing = conn.execute("SELECT id, description, is_saved, is_applied, notes FROM jobs WHERE id = ?",
                             (job["id"],)).fetchone()
@@ -98,6 +126,8 @@ def upsert_job(conn: sqlite3.Connection, job: dict) -> None:
             job.get("industry_tag"), job.get("relevance_score", 0),
             now, job["id"],
         ))
+        conn.commit()
+        return False
     else:
         conn.execute("""
             INSERT INTO jobs (
@@ -114,7 +144,8 @@ def upsert_job(conn: sqlite3.Connection, job: dict) -> None:
             job.get("industry_tag"), job.get("relevance_score", 0),
             now, now,
         ))
-    conn.commit()
+        conn.commit()
+        return True
 
 
 def get_all_jobs(conn: sqlite3.Connection, sort: str = "relevance_score",
@@ -187,3 +218,98 @@ def log_search(conn: sqlite3.Connection, query: str, location: str,
 def get_job_count(conn: sqlite3.Connection) -> int:
     """Get total number of jobs in the database."""
     return conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+
+
+def get_search_history(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
+    """Get recent search history entries, newest first."""
+    rows = conn.execute(
+        "SELECT query, location, result_count, searched_at FROM search_history "
+        "ORDER BY searched_at DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def export_saved_csv(conn: sqlite3.Connection) -> str:
+    """Build a CSV string of all saved jobs."""
+    columns = [
+        "title", "company", "location", "url", "source", "industry_tag",
+        "relevance_score", "date_posted", "salary_min", "salary_max",
+        "job_type", "experience_level", "notes",
+    ]
+    rows = conn.execute(
+        "SELECT " + ", ".join(columns) + " FROM jobs WHERE is_saved = 1 ORDER BY last_seen DESC"
+    ).fetchall()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow([row[col] for col in columns])
+    return output.getvalue()
+
+
+def get_app_state(conn: sqlite3.Connection, key: str) -> Optional[str]:
+    """Get a value from the app_state key-value store."""
+    row = conn.execute("SELECT value FROM app_state WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def set_app_state(conn: sqlite3.Connection, key: str, value: str) -> None:
+    """Upsert a value in the app_state key-value store."""
+    now = datetime.utcnow().isoformat()
+    conn.execute(
+        "INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        (key, value, now),
+    )
+    conn.commit()
+
+
+def get_new_jobs_since(conn: sqlite3.Connection, since: str) -> list[dict]:
+    """Get jobs with first_seen after the given ISO timestamp, sorted by relevance."""
+    rows = conn.execute(
+        "SELECT * FROM jobs WHERE first_seen > ? ORDER BY relevance_score DESC",
+        (since,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_new_jobs_count(conn: sqlite3.Connection, since: str) -> int:
+    """Count jobs with first_seen after the given ISO timestamp."""
+    return conn.execute(
+        "SELECT COUNT(*) FROM jobs WHERE first_seen > ?", (since,)
+    ).fetchone()[0]
+
+
+def log_scheduler_run(conn: sqlite3.Connection, preset_name: str, query: str,
+                      location: str) -> int:
+    """Log the start of a scheduler run. Returns the run ID."""
+    now = datetime.utcnow().isoformat()
+    cursor = conn.execute(
+        "INSERT INTO scheduler_runs (preset_name, query, location, started_at) VALUES (?, ?, ?, ?)",
+        (preset_name, query, location, now),
+    )
+    conn.commit()
+    return cursor.lastrowid
+
+
+def complete_scheduler_run(conn: sqlite3.Connection, run_id: int, new_jobs_found: int,
+                           total_results: int, status: str = "completed") -> None:
+    """Mark a scheduler run as completed with results."""
+    now = datetime.utcnow().isoformat()
+    conn.execute(
+        "UPDATE scheduler_runs SET new_jobs_found = ?, total_results = ?, completed_at = ?, status = ? "
+        "WHERE id = ?",
+        (new_jobs_found, total_results, now, status, run_id),
+    )
+    conn.commit()
+
+
+def get_recent_scheduler_runs(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
+    """Get recent scheduler runs, newest first."""
+    rows = conn.execute(
+        "SELECT * FROM scheduler_runs ORDER BY started_at DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    return [dict(row) for row in rows]

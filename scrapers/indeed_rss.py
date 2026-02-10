@@ -11,6 +11,12 @@ class IndeedRSSScraper(BaseScraper):
     def name(self) -> str:
         return "indeed_rss"
 
+    @property
+    def is_enabled(self) -> bool:
+        # Disabled: Indeed RSS feed consistently returns 404/429 as of Feb 2026.
+        # Re-enable if Indeed restores RSS support.
+        return False
+
     def search(self, query: str, location: str = "", **kwargs) -> list:
         """Search Indeed via RSS feed. Returns ~25 results per query."""
         q = query.replace(" ", "+")

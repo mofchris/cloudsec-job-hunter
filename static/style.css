@@ -896,6 +896,206 @@ body {
     line-height: 1.55;
 }
 
+/* =============================================
+   PAGINATION
+   ============================================= */
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--gray-100);
+    background: var(--white);
+    position: sticky;
+    bottom: 0;
+}
+
+.btn-page {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.375rem 0.875rem;
+    background: var(--white);
+    border: 1.5px solid var(--gray-200);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--black);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-page:hover:not(:disabled) {
+    border-color: var(--black);
+    background: var(--gray-50);
+}
+
+.btn-page:disabled {
+    color: var(--gray-300);
+    border-color: var(--gray-100);
+    cursor: not-allowed;
+}
+
+.page-info {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--gray-500);
+    letter-spacing: -0.01em;
+}
+
+/* =============================================
+   SEARCH HISTORY
+   ============================================= */
+
+.search-bar-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.search-bar-wrapper .search-bar {
+    flex: 1;
+}
+
+.btn-history {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--white);
+    border: 1.5px solid var(--gray-200);
+    border-radius: 50%;
+    color: var(--gray-400);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-history:hover {
+    border-color: var(--black);
+    color: var(--black);
+}
+
+.search-history {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    right: 40px;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+    z-index: 50;
+    overflow: hidden;
+}
+
+.history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 0.625rem 1rem;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--gray-50);
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    color: var(--black);
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s;
+}
+
+.history-item:last-child {
+    border-bottom: none;
+}
+
+.history-item:hover {
+    background: var(--gray-50);
+}
+
+.history-query {
+    font-weight: 500;
+    letter-spacing: -0.01em;
+}
+
+.history-count {
+    font-size: 0.75rem;
+    color: var(--gray-400);
+    flex-shrink: 0;
+    margin-left: 1rem;
+}
+
+.history-empty {
+    padding: 1rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    color: var(--gray-400);
+}
+
+/* =============================================
+   CSV EXPORT
+   ============================================= */
+
+.saved-header {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--gray-100);
+}
+
+.btn-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.4375rem 1rem;
+    background: var(--white);
+    border: 1.5px solid var(--gray-200);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--black);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    letter-spacing: -0.01em;
+}
+
+.btn-export:hover {
+    border-color: var(--black);
+    background: var(--gray-50);
+}
+
+.btn-export:active {
+    transform: scale(0.97);
+}
+
+/* --- NEW Badge --- */
+.new-badge {
+    display: inline-block;
+    font-size: 0.5625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    background: var(--accent);
+    color: var(--black);
+    padding: 0.125rem 0.375rem;
+    border-radius: var(--radius-pill);
+    margin-right: 0.375rem;
+    vertical-align: middle;
+    animation: badgeIn 0.4s ease both;
+}
+
+@keyframes badgeIn {
+    from { opacity: 0; transform: scale(0.7); }
+    to { opacity: 1; transform: scale(1); }
+}
+
 /* --- Utility --- */
 .hidden {
     display: none !important;
@@ -1022,6 +1222,18 @@ body {
         margin-left: 0;
         width: 100%;
         justify-content: center;
+    }
+
+    .search-bar-wrapper {
+        flex-direction: column;
+    }
+
+    .btn-history {
+        align-self: flex-end;
+    }
+
+    .search-history {
+        right: 0;
     }
 }
 

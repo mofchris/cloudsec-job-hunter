@@ -23,12 +23,12 @@ class RemoteOKScraper(BaseScraper):
             print(f"[RemoteOK] Error: {e}")
             return []
 
-        q = query.lower()
+        words = query.lower().split()
         jobs = []
         for job in data[1:]:  # First item is metadata
             title = job.get("position", "")
             tags = " ".join(job.get("tags", []))
-            if q in title.lower() or q in tags.lower():
+            if any(w in title.lower() or w in tags.lower() for w in words):
                 jobs.append({
                     "title": title,
                     "company": job.get("company", "Unknown"),

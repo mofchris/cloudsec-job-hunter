@@ -4,6 +4,10 @@ var hasSearched = false;
 var selectedJobId = null;
 var notesTimer = null;
 var allJobs = [];
+var currentPage = 1;
+var totalPages = 1;
+var historyOpen = false;
+var newJobIds = new Set();
 
 // --- Search ---
 async function doSearch(event) {
@@ -39,15 +43,12 @@ async function doSearch(event) {
             return;
         }
 
-        allJobs = data.results;
-        renderResults(data.results, "results");
         showSourceStatus(data.sources, data.total);
         document.getElementById("results-info").classList.remove("hidden");
 
-        // Auto-select first job if results exist
-        if (data.results.length > 0) {
-            selectJob(data.results[0].id);
-        }
+        // Load page 1 of results via the paginated endpoint
+        currentPage = 1;
+        await loadPage(1);
     } catch (err) {
         showStatus("Network error: " + err.message, "error");
     } finally {
@@ -123,10 +124,16 @@ function renderJob(job) {
         scoreHtml = '<div class="card-score ' + scoreClass + '">' + job.relevance_score + "</div>";
     }
 
+    // NEW badge for recently discovered jobs
+    var newBadge = "";
+    if (newJobIds.has(job.id)) {
+        newBadge = '<span class="new-badge">NEW</span>';
+    }
+
     card.innerHTML =
         '<div class="job-card-header">' +
         "  <div>" +
-        '    <div class="job-card-title">' + escapeHtml(job.title) + "</div>" +
+        '    <div class="job-card-title">' + newBadge + escapeHtml(job.title) + "</div>" +
         '    <div class="job-card-company">' + escapeHtml(job.company) + " \u00b7 " + escapeHtml(job.location) + "</div>" +
         "  </div>" +
            scoreHtml +
@@ -356,6 +363,7 @@ function switchTab(tab) {
     });
     document.getElementById("results-container").classList.toggle("hidden", tab !== "results");
     document.getElementById("saved-container").classList.toggle("hidden", tab !== "saved");
+    document.getElementById("whats-new-container").classList.toggle("hidden", tab !== "whats-new");
 
     // Reset detail panel when switching tabs
     selectedJobId = null;
@@ -370,6 +378,8 @@ function switchTab(tab) {
 
     if (tab === "saved") {
         loadSaved();
+    } else if (tab === "whats-new") {
+        loadWhatsNew();
     }
 }
 
@@ -379,6 +389,13 @@ async function loadSaved() {
         var data = await resp.json();
         renderResults(data.results, "saved-results");
         updateSavedCountDisplay(data.total);
+        // Show/hide export button
+        var header = document.getElementById("saved-header");
+        if (data.total > 0) {
+            header.classList.remove("hidden");
+        } else {
+            header.classList.add("hidden");
+        }
     } catch (err) {
         console.error("Load saved failed:", err);
     }
@@ -446,7 +463,165 @@ function escapeHtml(text) {
     return el.innerHTML;
 }
 
+// --- Pagination ---
+async function loadPage(page) {
+    try {
+        var resp = await fetch("/api/results?page=" + page + "&sort=relevance_score&order=desc");
+        var data = await resp.json();
+        allJobs = data.results;
+        currentPage = data.page;
+        totalPages = data.total_pages;
+
+        renderResults(data.results, "results");
+        renderPagination(currentPage, totalPages);
+
+        if (data.results.length > 0) {
+            selectJob(data.results[0].id);
+        }
+    } catch (err) {
+        console.error("Load page error:", err);
+    }
+}
+
+function renderPagination(page, total) {
+    var container = document.getElementById("pagination");
+    if (total <= 1) {
+        container.classList.add("hidden");
+        return;
+    }
+    container.classList.remove("hidden");
+    container.innerHTML =
+        '<button class="btn-page" onclick="loadPage(' + (page - 1) + ')"' + (page <= 1 ? " disabled" : "") + ">" +
+        '  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>' +
+        "  Prev" +
+        "</button>" +
+        '<span class="page-info">Page ' + page + " of " + total + "</span>" +
+        '<button class="btn-page" onclick="loadPage(' + (page + 1) + ')"' + (page >= total ? " disabled" : "") + ">" +
+        "  Next" +
+        '  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
+        "</button>";
+}
+
+// --- Search History ---
+async function toggleSearchHistory() {
+    var dropdown = document.getElementById("search-history-dropdown");
+    if (historyOpen) {
+        dropdown.classList.add("hidden");
+        historyOpen = false;
+        return;
+    }
+    try {
+        var resp = await fetch("/api/search-history?limit=10");
+        var data = await resp.json();
+        if (data.searches.length === 0) {
+            dropdown.innerHTML = '<div class="history-empty">No recent searches</div>';
+        } else {
+            dropdown.innerHTML = data.searches.map(function (s) {
+                var loc = s.location ? " \u2014 " + escapeHtml(s.location) : "";
+                return '<button class="history-item" onclick="rerunSearch(\'' +
+                    escapeHtml(s.query).replace(/'/g, "\\'") + "', '" +
+                    escapeHtml(s.location || "").replace(/'/g, "\\'") + "')\">" +
+                    '<span class="history-query">' + escapeHtml(s.query) + loc + "</span>" +
+                    '<span class="history-count">' + (s.result_count || 0) + " results</span>" +
+                    "</button>";
+            }).join("");
+        }
+        dropdown.classList.remove("hidden");
+        historyOpen = true;
+    } catch (err) {
+        console.error("History fetch error:", err);
+    }
+}
+
+function rerunSearch(query, location) {
+    document.getElementById("query").value = query;
+    document.getElementById("location").value = location;
+    document.getElementById("search-history-dropdown").classList.add("hidden");
+    historyOpen = false;
+    document.getElementById("search-form").dispatchEvent(new Event("submit"));
+}
+
+// Close history dropdown on outside click
+document.addEventListener("click", function (e) {
+    if (!historyOpen) return;
+    var dropdown = document.getElementById("search-history-dropdown");
+    var btn = document.getElementById("history-btn");
+    if (!dropdown.contains(e.target) && !btn.contains(e.target)) {
+        dropdown.classList.add("hidden");
+        historyOpen = false;
+    }
+});
+
+// --- CSV Export ---
+function exportCSV() {
+    window.location.href = "/api/export";
+}
+
+// --- What's New ---
+async function checkForNewJobs() {
+    try {
+        var resp = await fetch("/api/new-count");
+        var data = await resp.json();
+        var badge = document.getElementById("new-count");
+        if (data.count > 0) {
+            badge.textContent = data.count;
+            badge.classList.remove("hidden");
+
+            // Fetch the new job IDs so we can show NEW badges on cards
+            var whatsResp = await fetch("/api/whats-new");
+            var whatsData = await whatsResp.json();
+            newJobIds = new Set();
+            whatsData.results.forEach(function (job) {
+                newJobIds.add(job.id);
+            });
+        } else {
+            badge.classList.add("hidden");
+        }
+
+        // Record visit after a short delay so user sees the badge first
+        setTimeout(function () {
+            fetch("/api/visit", { method: "POST" });
+        }, 3000);
+    } catch (err) {
+        // Silently fail
+    }
+}
+
+async function loadWhatsNew() {
+    try {
+        var resp = await fetch("/api/whats-new");
+        var data = await resp.json();
+        var info = document.getElementById("whats-new-info");
+        var emptyEl = document.getElementById("whats-new-empty");
+
+        if (data.results.length > 0) {
+            info.textContent = data.results.length + " new job(s) since " + formatTimestamp(data.since);
+            info.classList.remove("hidden");
+            emptyEl.classList.add("hidden");
+            renderResults(data.results, "whats-new-results");
+        } else {
+            info.classList.add("hidden");
+            emptyEl.classList.remove("hidden");
+            document.getElementById("whats-new-results").innerHTML = "";
+        }
+    } catch (err) {
+        console.error("Load what's new failed:", err);
+    }
+}
+
+function formatTimestamp(iso) {
+    if (!iso) return "unknown";
+    try {
+        var d = new Date(iso + "Z");
+        return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) +
+            " at " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    } catch (e) {
+        return iso;
+    }
+}
+
 // --- Init ---
 document.addEventListener("DOMContentLoaded", function () {
     updateSavedCount();
+    checkForNewJobs();
 });

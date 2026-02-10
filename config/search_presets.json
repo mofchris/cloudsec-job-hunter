@@ -1,0 +1,24 @@
+{
+    "scheduled_searches": [
+        {
+            "name": "Cloud Sec - US Finance",
+            "query": "cloud security engineer",
+            "location": "United States",
+            "schedule": "every 6 hours",
+            "enabled": true
+        },
+        {
+            "name": "Cloud Sec - Remote",
+            "query": "cloud security",
+            "location": "",
+            "schedule": "every 12 hours",
+            "enabled": true
+        }
+    ],
+    "notifications": {
+        "ntfy_topic": "",
+        "ntfy_server": "https://ntfy.sh",
+        "notify_on_new_jobs": true,
+        "min_relevance_score": 60
+    }
+}
